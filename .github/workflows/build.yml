@@ -1,0 +1,37 @@
+name: ANQA build
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  anqa:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip
+        run: 7z x ANQA*.zip -osrc -y
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build service
+        working-directory: src
+        run: msbuild windows\ZeroTierOne.sln /m /p:Configuration=Release /property:Platform=x64 /t:ZeroTierOne
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build app
+        working-directory: src
+        run: |
+          pip install pyinstaller==6.11.1 pywebview==5.4
+          pyinstaller --onedir --noconsole --uac-admin --name ANQA --icon "$PWD\app\anqa.ico" --add-data "$PWD\app\ui;ui" app\anqa_app.py
+      - name: Build installer
+        working-directory: src
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\anqa.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ANQA-Setup
+          path: src/dist/ANQA-Setup.exe
+          if-no-files-found: error
